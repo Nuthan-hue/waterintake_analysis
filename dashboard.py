@@ -72,6 +72,13 @@ with tab1:
         user_id = st.text_input("User ID", placeholder="e.g. my_username")
         intake_ml = st.number_input("Amount Consumed (ml)", min_value=10, max_value=5000, value=250, step=50)
         
+        # New fields for the Agent's tool!
+        col1, col2 = st.columns(2)
+        with col1:
+            weight = st.number_input("Your Weight (kg)", min_value=20, max_value=200, value=70)
+        with col2:
+            exercise = st.number_input("Exercise Today (mins)", min_value=0, max_value=300, value=30)
+            
         submitted = st.form_submit_button("💧 Log Water Intake")
         
         if submitted:
@@ -83,7 +90,9 @@ with tab1:
                         # Make the POST request to your FastAPI /log-intake endpoint
                         response = requests.post(f"{API_URL}/log-intake", json={
                             "user_id": user_id,
-                            "intake_ml": intake_ml
+                            "intake_ml": intake_ml,
+                            "weight_kg": weight,
+                            "exercise_mins": exercise
                         })
                         if response.status_code == 200:
                             data = response.json()
