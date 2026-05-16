@@ -70,6 +70,7 @@ with tab1:
     # Using a form to group inputs together before submitting
     with st.form("log_form"):
         user_id = st.text_input("User ID", placeholder="e.g. my_username")
+        user_email = st.text_input("User Email", placeholder="e.g. my_email@email.com")
         intake_ml = st.number_input("Amount Consumed (ml)", min_value=10, max_value=5000, value=250, step=50)
         
         # New fields for the Agent's tool!
@@ -90,6 +91,7 @@ with tab1:
                         # Make the POST request to your FastAPI /log-intake endpoint
                         response = requests.post(f"{API_URL}/log-intake", json={
                             "user_id": user_id,
+                            "user_email": user_email,
                             "intake_ml": intake_ml,
                             "weight_kg": weight,
                             "exercise_mins": exercise

@@ -19,26 +19,54 @@ def calculate_water_goal(weight_kg: float, exercise_minutes: int) -> float:
 model = ChatGroq(api_key=GROK_API_KEY, model="llama-3.1-8b-instant")
 tools = [calculate_water_goal]
 
-# --- 3. Create the LangGraph React Agent ---
-# This replaces the older AgentExecutor approach
-agent_executor = create_react_agent(model, tools)
+import re
+
+# --- 3. Define Guardrails (System Prompt & Behavior) ---
+SYSTEM_GUARDRAIL = """You are a strict medical hydration assistant. 
+CRITICAL GUARDRAILS:
+1. You must ONLY answer questions related to water intake, hydration, weight, and exercise.
+2. If the user prompt contains completely unrelated topics (politics, coding, recipes), you MUST refuse to answer and reply EXACTLY with: "Guardrail triggered: I can only assist with hydration queries."
+3. Never recommend drinking more than 1 liter of water in a single hour.
+4. Always use your calculate_water_goal tool before answering.
+5. Keep your final answer strictly under 30 words."""
+
+# Create the LangGraph React Agent with the Guardrail System Prompt
+agent_executor = create_react_agent(model, tools, prompt=SYSTEM_GUARDRAIL)
 
 class waterintakeAgent: 
     def __init__(self):
         self.history = []
 
-    def analyse_intake(self, intake_ml, weight_kg=70, exercise_mins=30):
-        question = f"I drank {intake_ml}ml today. I weigh {weight_kg}kg and exercised for {exercise_mins} minutes. Am I hydrated? Use your tools to calculate my goal before answering. Keep the final answer under 30 words."
+    def mask_pii(self, text: str) -> str:
+        """
+        Guardrail 1: PII Masking. 
+        Detects and masks emails to ensure they never reach the LLM.
+        """
+        email_pattern = r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+'
+        # Replace any found email with [REDACTED_EMAIL]
+        return re.sub(email_pattern, '[REDACTED_EMAIL]', text)
+
+    def analyse_intake(self, intake_ml, weight_kg=70, exercise_mins=30, user_notes=""):
+        # --- Guardrail 2: INPUT VALIDATION ---
+        if intake_ml < 0 or weight_kg <= 0 or exercise_mins < 0:
+            return "Guardrail triggered: Invalid physical metrics provided (cannot be negative)."
+        if intake_ml > 15000:
+            return "Guardrail triggered: Intake exceeds safe human limits. Please seek medical attention."
+
+        # Construct the question
+        raw_question = f"I drank {intake_ml}ml today. I weigh {weight_kg}kg and exercised for {exercise_mins} minutes. User notes: {user_notes}. Am I hydrated?"
+        
+        # --- Guardrail 1 applied: Mask PII before it goes to the LLM ---
+        safe_question = self.mask_pii(raw_question)
         
         # Invoke the LangGraph agent
-        response = agent_executor.invoke({"messages": [("user", question)]})
+        response = agent_executor.invoke({"messages": [("user", safe_question)]})
         
-        # The agent returns a dictionary with a list of messages. We want the content of the very last message.
         return response["messages"][-1].content
-
         
 if __name__ == "__main__":
     agent = waterintakeAgent()
     intake = 1500
-    feeddback = agent.analyse_intake(intake)
+    # Testing the PII Guardrail by passing an email in the notes!
+    feeddback = agent.analyse_intake(intake, user_notes="You can email me at personal.email@gmail.com")
     print("AI Response:", feeddback)

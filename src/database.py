@@ -5,6 +5,7 @@ import os
 
 class User(SQLModel, table=True):
     userId: str = Field(primary_key=True)
+    userEmail: str = Field(index=True)
     weight_kg: float
     exercise_mins: int
 
@@ -25,17 +26,22 @@ engine = create_engine(sqlite_url, echo=True, connect_args={"check_same_thread":
 def create_db_and_tables():
     SQLModel.metadata.create_all(engine)
 
-def log_intake(user_id: str, amount_ml: int, weight_kg: float, exercise_mins: int):
+def log_intake(user_id: str, amount_ml: int, weight_kg: float, exercise_mins: int, userEmail: str):
     date_today = datetime.today().strftime("%Y-%m-%d")
     with Session(engine) as session:
         # 1. Update or create the User profile
         user = session.get(User, user_id)
         if not user:
-            user = User(userId=user_id, weight_kg=weight_kg, exercise_mins=exercise_mins)
+            user = User(userId=user_id, 
+                        intake_ml=amount_ml,
+                        weight_kg=weight_kg, 
+                        exercise_mins=exercise_mins,
+                        userEmail=userEmail)
             session.add(user)
         else:
             user.weight_kg = weight_kg
             user.exercise_mins = exercise_mins
+            user.userEmail = userEmail
             
         # 2. Log the actual water intake
         new_intake = WaterIntake(userId=user_id, intake_ml=amount_ml, date=date_today)
