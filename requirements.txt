@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+alchemy
+python-dotenv
+tensorflow
+numpy
+sqlmodel
+tensorboard
+matplotlib
+langchain_groq
+streamlit
+requests
