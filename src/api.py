@@ -1,11 +1,10 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-from src.agent import waterintakeAgent
+from src.agent import agent_manager
 from src.database import log_intake, get_intake_history, get_user_profile, create_db_and_tables
 from src.my_logger import log_message, log_error
 app = FastAPI()
 
-agent = waterintakeAgent()
 
 class WaterIntakeRequest(BaseModel):
     user_id: str
@@ -31,8 +30,8 @@ async def log_water_intake(request: WaterIntakeRequest):
         userEmail=request.email
         )
         
-        # Pass the user's actual weight and exercise data to the agent
-        feedback = agent.analyse_intake(request.intake_ml, request.weight_kg, request.exercise_mins, request.email)
+        # Pass the user's actual weight and exercise data to the registered 'water' agent
+        feedback = agent_manager.analyse("water", request.intake_ml, request.weight_kg, request.exercise_mins, request.email)
         log_message(f"feedback for {request.user_id}: {feedback} with {request.intake_ml} ml intake")
         return {"message": "Intake logged successfully", "feedback": feedback}
     except Exception as e:

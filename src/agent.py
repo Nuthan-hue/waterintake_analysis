@@ -70,3 +70,37 @@ if __name__ == "__main__":
     # Testing the PII Guardrail by passing an email in the notes!
     feeddback = agent.analyse_intake(intake, user_notes="You can email me at personal.email@gmail.com")
     print("AI Response:", feeddback)
+
+
+# --- Multi-agent support: a minimal AgentManager to register and call agents ---
+class AgentManager:
+    def __init__(self):
+        self._agents = {}
+
+    def register(self, name: str, agent_obj):
+        self._agents[name] = agent_obj
+
+    def get(self, name: str):
+        return self._agents.get(name)
+
+    def analyse(self, name: str, *args, **kwargs):
+        """Call a specific agent by name.
+
+        This method attempts to call `analyse_intake` on the registered agent
+        if available, otherwise tries a generic `handle` method.
+        """
+        agent = self.get(name)
+        if not agent:
+            raise ValueError(f"Agent '{name}' not found")
+
+        if hasattr(agent, "analyse_intake"):
+            return agent.analyse_intake(*args, **kwargs)
+        if hasattr(agent, "handle"):
+            return agent.handle(*args, **kwargs)
+
+        raise AttributeError(f"Agent '{name}' has no callable entrypoint")
+
+
+# Create a global manager and register the existing water agent for compatibility
+agent_manager = AgentManager()
+agent_manager.register("water", waterintakeAgent())
